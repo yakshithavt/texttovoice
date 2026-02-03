@@ -1,0 +1,91 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>ChatGPT Text → AI Video Demo</title>
+  <style>
+    body { font-family: Arial; max-width: 960px; margin: 24px auto; }
+    textarea { width: 100%; height: 120px; padding: 10px; }
+    button { padding: 10px 14px; margin-top: 10px; cursor: pointer; }
+    #answer { white-space: pre-wrap; background:#f6f6f6; padding:12px; border-radius:10px; margin-top:12px; }
+    #status { margin-top:10px; color:#333; }
+    video { width:100%; margin-top:12px; display:none; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <h2>Ask → Text Answer → Fully AI Video Demo</h2>
+
+  <textarea id="q" placeholder="Ask a question... e.g. How to repair a Royal Enfield bike?"></textarea><br/>
+  <button onclick="ask()">Ask</button>
+
+  <div id="answer"></div>
+
+  <button id="genBtn" style="display:none" onclick="gen()">🎬 Generate Demo Video</button>
+  <button id="watchBtn" style="display:none" onclick="watch()">▶ Watch Demo Video</button>
+
+  <div id="status"></div>
+  <video id="player" controls></video>
+
+<script>
+const API = "http://127.0.0.1:8000";
+let lastAnswer = "";
+let finalUrl = "";
+
+function setStatus(msg){ document.getElementById("status").textContent = msg; }
+
+async function ask(){
+  setStatus("Getting text answer...");
+  const q = document.getElementById("q").value.trim();
+  const res = await fetch(`${API}/ask`, {
+    method:"POST",
+    headers: { "Content-Type":"application/json" },
+    body: JSON.stringify({ question: q })
+  });
+  const data = await res.json();
+  lastAnswer = data.answer || "";
+  document.getElementById("answer").textContent = lastAnswer;
+
+  document.getElementById("genBtn").style.display = "inline-block";
+  document.getElementById("watchBtn").style.display = "none";
+  document.getElementById("player").style.display = "none";
+  setStatus("Answer ready. Now generate the demo video.");
+}
+
+async function gen(){
+  setStatus("Generating AI video clips (this can take a while)...");
+  document.getElementById("genBtn").disabled = true;
+
+  const res = await fetch(`${API}/generate-demo`, {
+    method:"POST",
+    headers: { "Content-Type":"application/json" },
+    body: JSON.stringify({
+      answer_text: lastAnswer,
+      topic_hint: "Step-by-step instructional demo",
+      max_steps: 8,
+      seconds_per_step: 6,
+      runware_model: "klingai:5@3"
+    })
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    setStatus("Error: " + (data.detail || "unknown"));
+    document.getElementById("genBtn").disabled = false;
+    return;
+  }
+
+  finalUrl = API + data.final_video_url;
+  setStatus("Video ready! Click Watch Demo Video.");
+  document.getElementById("watchBtn").style.display = "inline-block";
+  document.getElementById("genBtn").disabled = false;
+}
+
+function watch(){
+  const v = document.getElementById("player");
+  v.src = finalUrl;
+  v.style.display = "block";
+  v.play();
+}
+</script>
+</body>
+</html>
